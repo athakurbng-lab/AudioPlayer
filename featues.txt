@@ -1,0 +1,14 @@
+Want a audio player that is very advanced
+it will essentially have all the features of normal audio player like playing songs, we can move to next song and can speed up(upto 3 times),will 
+show the dp of the song the name of artists etc and list all the songs from the files but at the same time it should also have the feature to make
+recursive playlist i.e I can make playlist inside playlist and in that playlist I can add songs by picking from file and when I share some song from 
+files the app should listen (like while sharing some pdf whatsapp pops up and we click then share by it), and it should allow us to choose which playlist
+we want the song to go or should it go in new one, but dont add song double time i.e dont duplicate it just use the address, also allow to change name
+of the song and the name change should be local to the app, also while playing if we stop and close the app and then open again then the same state
+should be preserved and also if we click on a song then it should play from where we last left off, i.e i playing songA and played for 2 minutes and
+then left then played songB and if again clicked on A then it should play from the 2nd minute, also inside a playlist add the feature to sort by name
+or by time added or by recently played (i.e sorted based on the time we last played it) - in both ascending and descending order, also it should remember the 
+order to that playlist for future. Also when we play a song in a playlist and we have opted for auto-play then next song in the playlist should play on the same
+speed as set in the player for the earlier song the order of the song should follow the order of the playlist (as set by us). also add one feature to have then
+number of times we have played a song and that will increment only when we finished off listening to a song, and we should also be able to sort based on the 
+number of times played(both ascending and descending).

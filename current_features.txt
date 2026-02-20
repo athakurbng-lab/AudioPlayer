@@ -1,0 +1,120 @@
+===================================================
+AUDIOPLAYER APP — FEATURE LIST
+Platform: React Native (Expo)
+===================================================
+
+---------------------------------------------------------------------------
+1. CORE PLAYBACK
+---------------------------------------------------------------------------
+[1.1] Play / Pause songs
+[1.2] Skip to Next / Previous song
+[1.3] Playback speed control (0.5x, 0.75x, 1x, 1.25x, 1.5x, 1.75x, 2x, 2.25x, 2.5x, 2.75x, 3x)
+[1.4] Seek bar to jump to any position in the song
+[1.5] Display song artwork (album art / DP), song name, and artist name
+[1.6] Background playback — audio continues when app is backgrounded
+[1.7] Lock screen & notification controls (play/pause/next/prev)
+[1.8] Crossfade between songs for smooth transitions
+
+---------------------------------------------------------------------------
+2. LIBRARY & FILE SCANNING
+---------------------------------------------------------------------------
+[2.1] Auto-scan device storage for all audio files on launch
+[2.2] Display all found songs in a unified Library view
+[2.3] Show song metadata: title, artist, album, duration, artwork
+[2.4] Local song rename (alias) — name change is app-internal only, original file untouched
+[2.5] Local tag editing — artist, album, genre (stored in app database)
+
+---------------------------------------------------------------------------
+3. PLAYLISTS
+---------------------------------------------------------------------------
+[3.1] Create playlists
+[3.2] Recursive (nested) playlists — playlists can contain other playlists
+[3.3] Add songs to a playlist by picking from the Library or file picker
+[3.4] No duplicate songs — songs are referenced by file path, not copied
+[3.5] Remove songs from a playlist
+[3.6] Rename a playlist
+[3.7] Delete a playlist
+
+---------------------------------------------------------------------------
+4. SHARE INTENT (RECEIVE SHARED FILES)
+---------------------------------------------------------------------------
+[4.1] App registers as a share target for audio files (like WhatsApp)
+[4.2] When a song is shared to the app, a prompt opens to choose destination playlist
+[4.3] Option to add shared song to an existing playlist or create a new one
+[4.4] Duplicate check — shared song won't be added twice to the same playlist
+
+---------------------------------------------------------------------------
+5. STATE PERSISTENCE
+---------------------------------------------------------------------------
+[5.1] Per-song playback position memory — resume from last position when re-opening a song
+[5.2] Player state preserved across app close/reopen (song, position, speed, playlist context)
+[5.3] Playback speed persists across auto-play (next songs in playlist inherit current speed)
+
+---------------------------------------------------------------------------
+6. QUEUE & PLAYBACK ORDER
+---------------------------------------------------------------------------
+[6.1] Auto-play next song in playlist following playlist order
+[6.2] Smart Shuffle — shuffle that doesn't repeat songs until all have been played
+[6.3] Temporary Play Queue — "Play Next" and "Add to Queue" separate from playlist order
+[6.4] Repeat modes: Off / Repeat One / Repeat All
+
+---------------------------------------------------------------------------
+7. SORTING & FILTERING
+---------------------------------------------------------------------------
+[7.1] Sort songs within a playlist by:
+        - Name (A–Z / Z–A)
+        - Date Added (newest / oldest)
+        - Recently Played (last played time, desc / asc)
+        - Play Count (most / least played)
+[7.2] Sort preference remembered per playlist
+[7.3] Global fuzzy search — search across all songs and playlists instantly
+
+---------------------------------------------------------------------------
+8. PLAY COUNT & STATISTICS
+---------------------------------------------------------------------------
+[8.1] Track play count per song — increments ONLY when a song is listened to fully
+[8.2] Display play count on song detail
+[8.3] Auto-generated "Most Played" smart playlist (top songs by play count)
+[8.4] Auto-generated "Recently Played" smart playlist
+
+---------------------------------------------------------------------------
+9. SLEEP TIMER
+---------------------------------------------------------------------------
+[9.1] Set a timer (e.g., 15, 30, 45, 60 min or custom) after which playback stops
+[9.2] Visual countdown shown in player
+
+---------------------------------------------------------------------------
+10. EQUALIZER & AUDIO EFFECTS
+---------------------------------------------------------------------------
+[10.1] Bass Boost control
+[10.2] Equalizer with presets (Normal, Rock, Pop, Jazz, Classical, etc.)
+[10.3] Uses Android's built-in audio effects engine
+
+---------------------------------------------------------------------------
+11. BOOKMARKS
+---------------------------------------------------------------------------
+[11.1] Save named bookmarks at specific timestamps within a song
+[11.2] View and jump to bookmarks from the player screen
+[11.3] Useful for long audio files, podcasts, or audiobooks
+
+---------------------------------------------------------------------------
+12. UI / UX
+---------------------------------------------------------------------------
+[12.1] Persistent Mini Player at the bottom of all screens
+[12.2] Full-screen Player view with artwork, controls, progress bar
+[12.3] Dark Mode and Light Mode (follows system setting)
+[12.4] Smooth animations and transitions
+
+---------------------------------------------------------------------------
+TECH STACK
+---------------------------------------------------------------------------
+Framework   : React Native (Expo — bare workflow)
+Audio Engine: react-native-track-player
+Database    : SQLite via expo-sqlite
+File Access : expo-file-system + expo-document-picker
+Media Scan  : expo-media-library
+Share Intent: react-native-receive-sharing-intent
+State Mgmt  : Zustand
+Navigation  : React Navigation (Stack + Bottom Tabs)
+Animations  : react-native-reanimated
+===================================================

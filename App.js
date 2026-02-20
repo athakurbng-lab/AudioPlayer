@@ -1,21 +1,54 @@
-import { StatusBar } from 'expo-status-bar';
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import 'react-native-gesture-handler';
+import React, { useEffect, useState } from 'react';
+import { View, ActivityIndicator, StatusBar, LogBox } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-export default function App() {
+import { initDB } from './src/database/db';
+import { setupPlayer } from './src/services/AudioService';
+import { usePlaybackEvents } from './src/services/PlaybackEventHandler';
+import AppNavigator from './src/navigation/AppNavigator';
+import { useColors } from './src/store/themeStore';
+
+LogBox.ignoreLogs(['new NativeEventEmitter']); // suppress known RN warning
+
+function AppContent() {
+  const colors = useColors();
+  usePlaybackEvents();
+
   return (
-    <View style={styles.container}>
-      <Text>Open up App.js to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
+    <>
+      <StatusBar barStyle={colors.background === '#0D0D14' ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
+      <AppNavigator />
+    </>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+export default function App() {
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    async function bootstrap() {
+      await initDB();
+      await setupPlayer();
+      setReady(true);
+    }
+    bootstrap();
+  }, []);
+
+  if (!ready) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#0D0D14', alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator color="#7B5EA7" size="large" />
+      </View>
+    );
+  }
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <AppContent />
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}

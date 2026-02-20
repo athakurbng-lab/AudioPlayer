@@ -1,0 +1,23 @@
+{
+    "extends": "expo/tsconfig.base",
+    "compilerOptions": {
+        "strict": false,
+        "noImplicitAny": false,
+        "jsx": "react-native",
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "target": "esnext",
+        "resolveJsonModule": true,
+        "allowSyntheticDefaultImports": true,
+        "esModuleInterop": true,
+        "lib": [
+            "esnext"
+        ],
+        "paths": {}
+    },
+    "include": [
+        "src/**/*",
+        "App.js",
+        "index.js"
+    ]
+}
