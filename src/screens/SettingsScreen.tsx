@@ -1,12 +1,21 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert, Switch } from 'react-native';
 import { useColors, useThemeStore } from '../store/themeStore';
+import { usePlayerStore } from '../store/playerStore';
 import { Spacing, Radius, Fonts } from '../theme';
 import MiniPlayer from '../components/MiniPlayer';
 
 export default function SettingsScreen() {
     const colors = useColors();
     const { mode, setMode } = useThemeStore();
+    const { skipTime, setSkipTime } = usePlayerStore();
+
+    const SKIP_TIMES = [5, 10, 15, 30];
+    const cycleSkipTime = () => {
+        const currentIndex = SKIP_TIMES.indexOf(skipTime);
+        const nextIndex = (currentIndex + 1) % SKIP_TIMES.length;
+        setSkipTime(SKIP_TIMES[nextIndex]);
+    };
 
     return (
         <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -20,6 +29,8 @@ export default function SettingsScreen() {
                 {(['system', 'dark', 'light'] as const).map((t) => (
                     <TouchableOpacity
                         key={t}
+                        testID={`btn-theme-${t}`}
+                        accessibilityLabel={`Theme ${t}`}
                         onPress={() => setMode(t)}
                         style={[styles.row, { borderBottomColor: colors.border }]}
                         activeOpacity={0.7}
@@ -30,6 +41,21 @@ export default function SettingsScreen() {
                         {mode === t && <Text style={{ color: colors.primary, fontWeight: '700' }}>✓</Text>}
                     </TouchableOpacity>
                 ))}
+            </View>
+
+            {/* Playback */}
+            <View style={[styles.section, { borderColor: colors.border }]}>
+                <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>PLAYBACK</Text>
+                <TouchableOpacity
+                    testID="btn-skip-time"
+                    accessibilityLabel="Double-Tap Skip Time"
+                    style={[styles.row, { borderBottomColor: colors.border }]}
+                    onPress={cycleSkipTime}
+                    activeOpacity={0.7}
+                >
+                    <Text style={[styles.rowLabel, { color: colors.text }]}>Double-Tap Skip Time</Text>
+                    <Text style={{ color: colors.primary, fontWeight: '700' }}>{skipTime}s</Text>
+                </TouchableOpacity>
             </View>
 
             {/* About */}

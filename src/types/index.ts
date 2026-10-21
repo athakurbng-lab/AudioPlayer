@@ -33,6 +33,7 @@ export interface Bookmark {
     createdAt: number;
 }
 
+export type PlaybackMode = 'off' | 'all' | 'one' | 'shuffle';
 export type RepeatMode = 'off' | 'one' | 'all';
 export type SortKey = 'name' | 'dateAdded' | 'lastPlayed' | 'playCount';
 export type SortOrder = 'asc' | 'desc';

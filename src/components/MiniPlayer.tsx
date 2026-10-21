@@ -9,12 +9,16 @@ import { Spacing, Fonts, Radius } from '../theme';
 export default function MiniPlayer() {
     const colors = useColors();
     const navigation = useNavigation<any>();
-    const { currentSong, isPlaying, repeatMode, shuffle } = usePlayerStore();
+    const currentSong = usePlayerStore(s => s.currentSong);
+    const isPlaying = usePlayerStore(s => s.isPlaying);
+    const playbackMode = usePlayerStore(s => s.playbackMode);
 
     if (!currentSong) return null;
 
     return (
         <TouchableOpacity
+            testID="mini-player"
+            accessibilityLabel="Mini Player"
             onPress={() => navigation.navigate('Player')}
             style={[styles.container, { backgroundColor: colors.surface, borderTopColor: colors.border }]}
             activeOpacity={0.9}
@@ -37,6 +41,8 @@ export default function MiniPlayer() {
             {/* Controls */}
             <View style={styles.controls}>
                 <TouchableOpacity
+                    testID="mini-play-pause"
+                    accessibilityLabel="Mini Play Pause"
                     onPress={async (e) => {
                         e.stopPropagation();
                         if (isPlaying) await pause();
@@ -49,9 +55,11 @@ export default function MiniPlayer() {
                     </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
+                    testID="mini-next"
+                    accessibilityLabel="Mini Next"
                     onPress={async (e) => {
                         e.stopPropagation();
-                        await skipToNext(repeatMode, shuffle);
+                        await skipToNext(playbackMode);
                     }}
                     style={styles.btn}
                 >

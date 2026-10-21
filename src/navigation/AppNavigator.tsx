@@ -75,10 +75,26 @@ function MainTabs() {
                 ),
             })}
         >
-            <Tab.Screen name="Library" component={LibraryStack} />
-            <Tab.Screen name="Playlists" component={PlaylistStack} />
-            <Tab.Screen name="Search" component={SearchScreen} />
-            <Tab.Screen name="Settings" component={SettingsScreen} />
+            <Tab.Screen 
+                name="Library" 
+                component={LibraryStack} 
+                options={{ tabBarAccessibilityLabel: "Tab-Library" }}
+            />
+            <Tab.Screen 
+                name="Playlists" 
+                component={PlaylistStack} 
+                options={{ tabBarAccessibilityLabel: "Tab-Playlists" }}
+            />
+            <Tab.Screen 
+                name="Search" 
+                component={SearchScreen} 
+                options={{ tabBarAccessibilityLabel: "Tab-Search" }}
+            />
+            <Tab.Screen 
+                name="Settings" 
+                component={SettingsScreen} 
+                options={{ tabBarAccessibilityLabel: "Tab-Settings" }}
+            />
         </Tab.Navigator>
     );
 }

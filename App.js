@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { initDB } from './src/database/db';
 import { setupPlayer } from './src/services/AudioService';
 import { usePlaybackEvents } from './src/services/PlaybackEventHandler';
+import { useSleepTimer } from './src/services/SleepTimerService';
 import AppNavigator from './src/navigation/AppNavigator';
 import { useColors } from './src/store/themeStore';
 
@@ -15,6 +16,7 @@ LogBox.ignoreLogs(['new NativeEventEmitter']); // suppress known RN warning
 function AppContent() {
   const colors = useColors();
   usePlaybackEvents();
+  useSleepTimer();
 
   return (
     <>

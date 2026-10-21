@@ -10,20 +10,23 @@ import { updateLastPosition, incrementPlayCount } from '../database/db';
 import { Song } from '../types';
 
 export function usePlaybackEvents() {
-    const { setCurrentSong, setIsPlaying, setProgress, repeatMode, shuffle } = usePlayerStore();
-
     const lastSaveRef = useRef<number>(0);
     const songRef = useRef<Song | null>(null);
 
     useEffect(() => {
         setOnTrackChange((song) => {
-            setCurrentSong(song);
+            usePlayerStore.getState().setCurrentSong(song);
             songRef.current = song;
         });
 
         setOnPlaybackStatus(({ playing, currentTime, duration, didJustFinish }) => {
-            setIsPlaying(playing);
-            setProgress(currentTime * 1000, duration * 1000);
+            const state = usePlayerStore.getState();
+            state.setIsPlaying(playing);
+            
+            // Do not overwrite position if a debounced skip is currently accumulating
+            if (!state.isSkipping) {
+                state.setProgress(currentTime * 1000, duration * 1000);
+            }
 
             const songId = songRef.current?.id;
             if (!songId) return;
@@ -47,9 +50,10 @@ export function usePlaybackEvents() {
                     }
                 }
             }
-            skipToNext(repeatMode, shuffle);
+            const { playbackMode } = usePlayerStore.getState();
+            skipToNext(playbackMode);
         });
-    }, [repeatMode, shuffle]);
+    }, []);
 }
 
 // Import getStatus here to avoid circular dependency in callback

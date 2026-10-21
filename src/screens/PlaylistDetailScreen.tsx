@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
     View, Text, FlatList, TouchableOpacity, StyleSheet, Alert,
-    Modal, TextInput,
+    Modal, TextInput, KeyboardAvoidingView, Platform
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { useColors } from '../store/themeStore';
@@ -9,7 +9,7 @@ import { Spacing, Radius, Fonts } from '../theme';
 import {
     getSongsInPlaylist, getChildPlaylists, createPlaylist, addSongToPlaylist,
     removeSongFromPlaylist, updatePlaylistSort, getMostPlayedSongs, getRecentlyPlayedSongs,
-    getAllSongs,
+    getAllSongs, getPlaylistTotalDuration,
 } from '../database/db';
 import { playQueue } from '../services/AudioService';
 import { usePlayerStore } from '../store/playerStore';
@@ -40,24 +40,31 @@ export default function PlaylistDetailScreen() {
     const [allSongs, setAllSongs] = useState<Song[]>([]);
     const [subPlaylistName, setSubPlaylistName] = useState('');
     const [subModalVisible, setSubModalVisible] = useState(false);
+    const [totalDuration, setTotalDuration] = useState(0);
 
     useEffect(() => { loadContent(); }, [sortKey, sortOrder]);
 
     async function loadContent() {
         if (smartType === 'mostPlayed') {
-            setSongs(await getMostPlayedSongs());
+            const res = await getMostPlayedSongs();
+            setSongs(res);
+            setTotalDuration(res.reduce((acc, song) => acc + (song.duration || 0), 0));
             return;
         }
         if (smartType === 'recentlyPlayed') {
-            setSongs(await getRecentlyPlayedSongs());
+            const res = await getRecentlyPlayedSongs();
+            setSongs(res);
+            setTotalDuration(res.reduce((acc, song) => acc + (song.duration || 0), 0));
             return;
         }
-        const [s, p] = await Promise.all([
+        const [s, p, dur] = await Promise.all([
             getSongsInPlaylist(playlist.id, sortKey, sortOrder),
             getChildPlaylists(playlist.id),
+            getPlaylistTotalDuration(playlist.id),
         ]);
         setSongs(s);
         setSubPlaylists(p);
+        setTotalDuration(dur);
     }
 
     async function changeSort(key: SortKey, order: SortOrder) {
@@ -103,20 +110,50 @@ export default function PlaylistDetailScreen() {
         return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
     }
 
+    function formatTotalDuration(ms: number) {
+        if (!ms) return null;
+        const totalMinutes = Math.floor(ms / 60000);
+        const days = Math.floor(totalMinutes / 1440);
+        const hours = Math.floor((totalMinutes % 1440) / 60);
+        const minutes = totalMinutes % 60;
+        
+        let parts = [];
+        if (days > 0) parts.push(`${days} day${days > 1 ? 's' : ''}`);
+        if (hours > 0) parts.push(`${hours} hr`);
+        if (minutes > 0 || parts.length === 0) parts.push(`${minutes} min`);
+        
+        return `Total Duration: ${parts.join(' ')}`;
+    }
+
     return (
         <View style={[styles.container, { backgroundColor: colors.background }]}>
             {/* Header */}
             <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-                <TouchableOpacity onPress={() => navigation.goBack()}>
+                <TouchableOpacity 
+                    testID="btn-playlist-detail-back"
+                    accessibilityLabel="Back to Playlists"
+                    onPress={() => {
+                        if (navigation.canGoBack()) navigation.goBack();
+                        else navigation.navigate('Main');
+                    }}
+                >
                     <Text style={[styles.back, { color: colors.primary }]}>‹ Back</Text>
                 </TouchableOpacity>
                 <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{playlist.name}</Text>
                 {!smartType && (
                     <View style={styles.headerActions}>
-                        <TouchableOpacity onPress={openAddSongModal}>
+                        <TouchableOpacity 
+                            testID="btn-playlist-add-song"
+                            accessibilityLabel="Add Song to Playlist"
+                            onPress={openAddSongModal}
+                        >
                             <Text style={[styles.actionBtn, { color: colors.primary }]}>+ Song</Text>
                         </TouchableOpacity>
-                        <TouchableOpacity onPress={() => setSubModalVisible(true)}>
+                        <TouchableOpacity 
+                            testID="btn-playlist-add-folder"
+                            accessibilityLabel="Add Folder"
+                            onPress={() => setSubModalVisible(true)}
+                        >
                             <Text style={[styles.actionBtn, { color: colors.primary }]}>+ Folder</Text>
                         </TouchableOpacity>
                     </View>
@@ -189,6 +226,15 @@ export default function PlaylistDetailScreen() {
                         </Text>
                     </View>
                 }
+                ListFooterComponent={
+                    totalDuration > 0 ? (
+                        <View style={{ padding: Spacing.xl, alignItems: 'center' }}>
+                            <Text style={{ color: colors.textSecondary, fontSize: Fonts.sizes.md, fontWeight: '600' }}>
+                                {formatTotalDuration(totalDuration)}
+                            </Text>
+                        </View>
+                    ) : null
+                }
             />
 
             <MiniPlayer />
@@ -240,10 +286,15 @@ export default function PlaylistDetailScreen() {
 
             {/* Sub-playlist Modal */}
             <Modal visible={subModalVisible} transparent animationType="slide">
-                <View style={styles.overlay}>
+                <KeyboardAvoidingView 
+                    style={styles.overlay}
+                    behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                >
                     <View style={[styles.sheetModal, { backgroundColor: colors.surface }]}>
                         <Text style={[styles.sheetTitle, { color: colors.text }]}>New Folder</Text>
                         <TextInput
+                            testID="input-folder-name"
+                            accessibilityLabel="Folder Name Input"
                             value={subPlaylistName}
                             onChangeText={setSubPlaylistName}
                             placeholder="Folder name"
@@ -255,12 +306,17 @@ export default function PlaylistDetailScreen() {
                             <TouchableOpacity onPress={() => { setSubModalVisible(false); setSubPlaylistName(''); }}>
                                 <Text style={{ color: colors.textSecondary }}>Cancel</Text>
                             </TouchableOpacity>
-                            <TouchableOpacity onPress={createSub} style={[styles.createBtn, { backgroundColor: colors.primary }]}>
+                            <TouchableOpacity 
+                                testID="btn-save-folder"
+                                accessibilityLabel="Save Folder Button"
+                                onPress={createSub} 
+                                style={[styles.createBtn, { backgroundColor: colors.primary }]}
+                            >
                                 <Text style={{ color: '#fff', fontWeight: '700' }}>Create</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
-                </View>
+                </KeyboardAvoidingView>
             </Modal>
         </View>
     );

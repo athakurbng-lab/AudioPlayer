@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
     View, Text, FlatList, StyleSheet, TouchableOpacity, TextInput,
-    ActivityIndicator, Alert, Image, RefreshControl,
+    ActivityIndicator, Alert, Image, RefreshControl, Modal, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import * as MediaLibrary from 'expo-media-library';
 import { useColors } from '../store/themeStore';
@@ -21,6 +21,8 @@ export default function LibraryScreen() {
     const [refreshing, setRefreshing] = useState(false);
     const [search, setSearch] = useState('');
     const [permissionStatus, setPermissionStatus] = useState<string | null>(null);
+    const [editingSong, setEditingSong] = useState<Song | null>(null);
+    const [renameText, setRenameText] = useState('');
 
     const [permissionResponse, requestPermission] = MediaLibrary.usePermissions();
 
@@ -78,18 +80,17 @@ export default function LibraryScreen() {
     }
 
     function handleRename(song: Song) {
-        Alert.prompt(
-            'Rename Song',
-            'Enter a new display name:',
-            async (newName) => {
-                if (newName && newName.trim()) {
-                    await renameSong(song.id, newName.trim());
-                    setSongs((prev) => prev.map((s) => (s.id === song.id ? { ...s, displayName: newName.trim() } : s)));
-                }
-            },
-            'plain-text',
-            song.displayName
-        );
+        setEditingSong(song);
+        setRenameText(song.displayName);
+    }
+
+    async function handleSaveRename() {
+        if (editingSong && renameText.trim()) {
+            await renameSong(editingSong.id, renameText.trim());
+            setSongs((prev) => prev.map((s) => (s.id === editingSong.id ? { ...s, displayName: renameText.trim() } : s)));
+        }
+        setEditingSong(null);
+        setRenameText('');
     }
 
     function formatDuration(ms: number): string {
@@ -113,12 +114,24 @@ export default function LibraryScreen() {
             <View style={[styles.searchWrap, { backgroundColor: colors.surfaceElevated }]}>
                 <Text style={{ color: colors.textMuted }}>⌕ </Text>
                 <TextInput
+                    testID="input-library-search"
+                    accessibilityLabel="Library Search"
                     value={search}
                     onChangeText={setSearch}
                     placeholder="Search songs, artists…"
                     placeholderTextColor={colors.textMuted}
                     style={[styles.searchInput, { color: colors.text }]}
                 />
+                {search.length > 0 && (
+                    <TouchableOpacity 
+                        testID="btn-clear-search" 
+                        accessibilityLabel="Clear Search" 
+                        onPress={() => setSearch('')}
+                        style={{ paddingHorizontal: Spacing.sm }}
+                    >
+                        <Text style={{ color: colors.textMuted, fontSize: 16 }}>✕</Text>
+                    </TouchableOpacity>
+                )}
             </View>
 
             {loading ? (
@@ -187,6 +200,50 @@ export default function LibraryScreen() {
             )}
 
             <MiniPlayer />
+
+            {/* Rename Song Modal */}
+            <Modal 
+                visible={!!editingSong} 
+                transparent 
+                animationType="slide"
+                onRequestClose={() => { setEditingSong(null); setRenameText(''); }}
+            >
+                <KeyboardAvoidingView 
+                    style={styles.modalOverlay}
+                    behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                >
+                    <View style={[styles.modal, { backgroundColor: colors.surface }]}>
+                        <Text style={[styles.modalTitle, { color: colors.text }]}>Rename Song</Text>
+                        <TextInput
+                            testID="input-rename-song"
+                            accessibilityLabel="Rename Song Input"
+                            value={renameText}
+                            onChangeText={setRenameText}
+                            placeholder="Song name"
+                            placeholderTextColor={colors.textMuted}
+                            style={[styles.modalInput, { color: colors.text, borderColor: colors.border }]}
+                        />
+                        <View style={styles.modalActions}>
+                            <TouchableOpacity 
+                                testID="btn-cancel-rename-song"
+                                accessibilityLabel="Cancel Rename Button"
+                                onPress={() => { setEditingSong(null); setRenameText(''); }}
+                                style={{ padding: Spacing.sm }}
+                            >
+                                <Text style={{ color: colors.textSecondary, fontSize: Fonts.sizes.md }}>Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                testID="btn-save-rename-song"
+                                accessibilityLabel="Save Rename Button"
+                                onPress={handleSaveRename}
+                                style={[styles.renameBtn, { backgroundColor: colors.primary }]}
+                            >
+                                <Text style={{ color: '#fff', fontWeight: '700' }}>Save</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </KeyboardAvoidingView>
+            </Modal>
         </View>
     );
 }
@@ -231,4 +288,13 @@ const styles = StyleSheet.create({
     loadingText: { fontSize: Fonts.sizes.sm, marginTop: Spacing.md },
     emptyText: { fontSize: Fonts.sizes.md, textAlign: 'center', lineHeight: 24 },
     grantBtn: { marginTop: Spacing.lg, paddingHorizontal: Spacing.xxl, paddingVertical: Spacing.md, borderRadius: Radius.lg },
+    modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: Spacing.xl },
+    modal: { borderRadius: Radius.xl, padding: Spacing.xl, gap: Spacing.lg },
+    modalTitle: { fontSize: Fonts.sizes.xl, fontWeight: '700' },
+    modalInput: {
+        borderWidth: 1, borderRadius: Radius.md, padding: Spacing.md,
+        fontSize: Fonts.sizes.md,
+    },
+    modalActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    renameBtn: { paddingHorizontal: Spacing.xl, paddingVertical: Spacing.sm, borderRadius: Radius.md },
 });

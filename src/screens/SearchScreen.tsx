@@ -32,8 +32,11 @@ export default function SearchScreen() {
         }
     }, [loaded]);
 
-    async function playSong(song: Song) {
-        const idx = results.indexOf(song);
+    async function playSong(song: Song, index?: number) {
+        const idx = typeof index === 'number' && results[index]?.id === song.id
+            ? index
+            : results.findIndex((s) => s.id === song.id);
+        if (idx < 0) return;
         await playQueue(results, idx);
     }
 
@@ -51,6 +54,8 @@ export default function SearchScreen() {
             <View style={[styles.searchWrap, { backgroundColor: colors.surfaceElevated }]}>
                 <Text style={{ color: colors.textMuted }}>⌕ </Text>
                 <TextInput
+                    testID="input-search-query"
+                    accessibilityLabel="Search Query Input"
                     value={query}
                     onChangeText={setQuery}
                     placeholder="Search any song, artist, album…"
@@ -71,7 +76,9 @@ export default function SearchScreen() {
                 contentContainerStyle={{ paddingBottom: 140 }}
                 renderItem={({ item, index }) => (
                     <TouchableOpacity
-                        onPress={() => playSong(item)}
+                        testID="search-result-row"
+                        accessibilityLabel={item.displayName}
+                        onPress={() => playSong(item, index)}
                         style={[styles.row, { borderBottomColor: colors.border }]}
                         activeOpacity={0.7}
                     >

@@ -133,10 +133,11 @@ export async function getSongState(songId: string): Promise<SongState | null> {
 }
 
 export async function updateLastPosition(songId: string, position: number): Promise<void> {
+    const now = Date.now();
     await db.runAsync(
         `INSERT INTO song_state (songId, lastPosition, lastPlayedAt, playCount) VALUES (?, ?, ?, 0)
-     ON CONFLICT(songId) DO UPDATE SET lastPosition = excluded.lastPosition, lastPlayedAt = ?;`,
-        [songId, position, songId, Date.now()]
+     ON CONFLICT(songId) DO UPDATE SET lastPosition = excluded.lastPosition, lastPlayedAt = excluded.lastPlayedAt;`,
+        [songId, position, now]
     );
 }
 
@@ -187,4 +188,21 @@ export async function getBookmarks(songId: string): Promise<Bookmark[]> {
 
 export async function deleteBookmark(id: string): Promise<void> {
     await db.runAsync('DELETE FROM bookmarks WHERE id = ?', [id]);
+}
+
+export async function getPlaylistTotalDuration(playlistId: string): Promise<number> {
+    const query = `
+        WITH RECURSIVE playlist_tree(id) AS (
+            SELECT id FROM playlists WHERE id = ?
+            UNION ALL
+            SELECT p.id FROM playlists p
+            INNER JOIN playlist_tree pt ON p.parentPlaylistId = pt.id
+        )
+        SELECT COALESCE(SUM(s.duration), 0) AS totalDuration
+        FROM playlist_tree pt
+        INNER JOIN playlist_songs ps ON pt.id = ps.playlistId
+        INNER JOIN songs s ON ps.songId = s.id
+    `;
+    const result = await db.getFirstAsync<{ totalDuration: number }>(query, [playlistId]);
+    return result?.totalDuration ?? 0;
 }

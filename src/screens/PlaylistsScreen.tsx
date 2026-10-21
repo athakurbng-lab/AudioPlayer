@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-    View, Text, FlatList, TouchableOpacity, StyleSheet, Alert, TextInput, Modal,
+    View, Text, FlatList, TouchableOpacity, StyleSheet, Alert, TextInput, Modal, KeyboardAvoidingView, Platform
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useColors } from '../store/themeStore';
@@ -17,7 +17,8 @@ export default function PlaylistsScreen() {
     const navigation = useNavigation<any>();
     const [playlists, setPlaylists] = useState<Playlist[]>([]);
     const [modalVisible, setModalVisible] = useState(false);
-    const [newName, setNewName] = useState('');
+    const [editingPlaylist, setEditingPlaylist] = useState<Playlist | null>(null);
+    const [playlistNameInput, setPlaylistNameInput] = useState('');
 
     useEffect(() => { loadPlaylists(); }, []);
 
@@ -26,10 +27,16 @@ export default function PlaylistsScreen() {
         setPlaylists(list);
     }
 
-    async function handleCreate() {
-        if (!newName.trim()) return;
-        await createPlaylist(newName.trim(), null);
-        setNewName(''); setModalVisible(false);
+    async function handleSavePlaylist() {
+        if (!playlistNameInput.trim()) return;
+        if (editingPlaylist) {
+            await renamePlaylist(editingPlaylist.id, playlistNameInput.trim());
+            setEditingPlaylist(null);
+        } else {
+            await createPlaylist(playlistNameInput.trim(), null);
+        }
+        setPlaylistNameInput('');
+        setModalVisible(false);
         loadPlaylists();
     }
 
@@ -50,9 +57,9 @@ export default function PlaylistsScreen() {
     }
 
     function handleRename(playlist: Playlist) {
-        Alert.prompt('Rename Playlist', 'New name:', async (name) => {
-            if (name?.trim()) { await renamePlaylist(playlist.id, name.trim()); loadPlaylists(); }
-        }, 'plain-text', playlist.name);
+        setEditingPlaylist(playlist);
+        setPlaylistNameInput(playlist.name);
+        setModalVisible(true);
     }
 
     return (
@@ -61,6 +68,8 @@ export default function PlaylistsScreen() {
             <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
                 <Text style={[styles.title, { color: colors.text }]}>Playlists</Text>
                 <TouchableOpacity
+                    testID="btn-new-playlist"
+                    accessibilityLabel="New Playlist"
                     onPress={() => setModalVisible(true)}
                     style={[styles.fab, { backgroundColor: colors.primary }]}
                 >
@@ -71,11 +80,13 @@ export default function PlaylistsScreen() {
             {/* Smart Playlists */}
             <View style={styles.smartSection}>
                 {[
-                    { name: '⭐ Most Played', type: 'mostPlayed' },
-                    { name: '🕒 Recently Played', type: 'recentlyPlayed' },
+                    { name: '⭐ Most Played', type: 'mostPlayed', testID: 'btn-smart-most-played' },
+                    { name: '🕒 Recently Played', type: 'recentlyPlayed', testID: 'btn-smart-recently-played' },
                 ].map((sp) => (
                     <TouchableOpacity
                         key={sp.type}
+                        testID={sp.testID}
+                        accessibilityLabel={sp.name}
                         style={[styles.smartRow, { backgroundColor: colors.card, borderColor: colors.border }]}
                         onPress={() => navigation.navigate('PlaylistDetail', { smartType: sp.type, playlist: { id: sp.type, name: sp.name, parentPlaylistId: null, sortKey: 'playCount', sortOrder: 'desc', createdAt: 0 } })}
                     >
@@ -116,32 +127,43 @@ export default function PlaylistsScreen() {
 
             <MiniPlayer />
 
-            {/* Create Playlist Modal */}
+            {/* Create / Rename Playlist Modal */}
             <Modal visible={modalVisible} transparent animationType="slide">
-                <View style={styles.modalOverlay}>
+                <KeyboardAvoidingView 
+                    style={styles.modalOverlay}
+                    behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                >
                     <View style={[styles.modal, { backgroundColor: colors.surface }]}>
-                        <Text style={[styles.modalTitle, { color: colors.text }]}>New Playlist</Text>
+                        <Text style={[styles.modalTitle, { color: colors.text }]}>
+                            {editingPlaylist ? 'Rename Playlist' : 'New Playlist'}
+                        </Text>
                         <TextInput
-                            value={newName}
-                            onChangeText={setNewName}
+                            testID="input-playlist-name"
+                            accessibilityLabel="Playlist Name Input"
+                            value={playlistNameInput}
+                            onChangeText={setPlaylistNameInput}
                             placeholder="Playlist name"
                             placeholderTextColor={colors.textMuted}
                             style={[styles.modalInput, { color: colors.text, borderColor: colors.border }]}
                             autoFocus
                         />
                         <View style={styles.modalActions}>
-                            <TouchableOpacity onPress={() => { setModalVisible(false); setNewName(''); }}>
+                            <TouchableOpacity onPress={() => { setModalVisible(false); setEditingPlaylist(null); setPlaylistNameInput(''); }}>
                                 <Text style={{ color: colors.textSecondary, fontSize: Fonts.sizes.md }}>Cancel</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
-                                onPress={handleCreate}
+                                testID="btn-save-playlist"
+                                accessibilityLabel="Save Playlist Button"
+                                onPress={handleSavePlaylist}
                                 style={[styles.createBtn, { backgroundColor: colors.primary }]}
                             >
-                                <Text style={{ color: '#fff', fontWeight: '700' }}>Create</Text>
+                                <Text style={{ color: '#fff', fontWeight: '700' }}>
+                                    {editingPlaylist ? 'Rename' : 'Create'}
+                                </Text>
                             </TouchableOpacity>
                         </View>
                     </View>
-                </View>
+                </KeyboardAvoidingView>
             </Modal>
         </View>
     );
@@ -174,8 +196,8 @@ const styles = StyleSheet.create({
     rowName: { fontSize: Fonts.sizes.md, fontWeight: '600' },
     empty: { padding: Spacing.xxxl, alignItems: 'center' },
     emptyText: { textAlign: 'center', fontSize: Fonts.sizes.md, lineHeight: 24 },
-    modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
-    modal: { borderTopLeftRadius: Radius.xl, borderTopRightRadius: Radius.xl, padding: Spacing.xl, gap: Spacing.lg },
+    modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: Spacing.xl },
+    modal: { borderRadius: Radius.xl, padding: Spacing.xl, gap: Spacing.lg },
     modalTitle: { fontSize: Fonts.sizes.xl, fontWeight: '700' },
     modalInput: {
         borderWidth: 1, borderRadius: Radius.md, padding: Spacing.md,

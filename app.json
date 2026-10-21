@@ -34,9 +34,9 @@
       ],
       "intentFilters": [
         {
-          "action": "android.intent.action.SEND",
+          "action": "SEND",
           "category": [
-            "android.intent.category.DEFAULT"
+            "DEFAULT"
           ],
           "data": [
             {
@@ -45,9 +45,9 @@
           ]
         },
         {
-          "action": "android.intent.action.SEND_MULTIPLE",
+          "action": "SEND_MULTIPLE",
           "category": [
-            "android.intent.category.DEFAULT"
+            "DEFAULT"
           ],
           "data": [
             {

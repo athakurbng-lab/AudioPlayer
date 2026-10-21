@@ -1,42 +1,31 @@
-import { useEffect, useRef } from 'react';
-import TrackPlayer from 'react-native-track-player';
+import { useEffect } from 'react';
+import { pause } from './AudioService';
 import { usePlayerStore } from '../store/playerStore';
 
+export function startSleepTimer(minutes: number) {
+    const end = Date.now() + minutes * 60 * 1000;
+    usePlayerStore.getState().setSleepTimerEnd(end);
+}
+
+export function cancelSleepTimer() {
+    usePlayerStore.getState().setSleepTimerEnd(null);
+}
+
 export function useSleepTimer() {
-    const { sleepTimerEnd, setSleepTimerEnd } = usePlayerStore();
-    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const sleepTimerEnd = usePlayerStore((s) => s.sleepTimerEnd);
 
-    function startTimer(durationMs: number) {
-        clearTimer();
-        const end = Date.now() + durationMs;
-        setSleepTimerEnd(end);
-        timerRef.current = setTimeout(async () => {
-            await TrackPlayer.pause();
-            setSleepTimerEnd(null);
-        }, durationMs);
-    }
-
-    function clearTimer() {
-        if (timerRef.current) {
-            clearTimeout(timerRef.current);
-            timerRef.current = null;
-        }
-        setSleepTimerEnd(null);
-    }
-
-    // Restore timer after re-render if end time is in the future
     useEffect(() => {
-        if (sleepTimerEnd && sleepTimerEnd > Date.now()) {
-            const remaining = sleepTimerEnd - Date.now();
-            timerRef.current = setTimeout(async () => {
-                await TrackPlayer.pause();
-                setSleepTimerEnd(null);
-            }, remaining);
+        if (!sleepTimerEnd) return;
+        const remaining = sleepTimerEnd - Date.now();
+        if (remaining <= 0) {
+            pause();
+            cancelSleepTimer();
+            return;
         }
-        return () => {
-            if (timerRef.current) clearTimeout(timerRef.current);
-        };
-    }, []);
-
-    return { startTimer, clearTimer };
+        const timer = setTimeout(() => {
+            pause();
+            cancelSleepTimer();
+        }, remaining);
+        return () => clearTimeout(timer);
+    }, [sleepTimerEnd]);
 }
