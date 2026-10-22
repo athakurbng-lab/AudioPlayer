@@ -24,7 +24,9 @@ open class BaseInstrumentedTest {
         
         // Ensure device is awake and unlocked
         device.executeShellCommand("svc power stayon true")
+        device.executeShellCommand("cmd statusbar collapse")
         device.executeShellCommand("wm dismiss-keyguard")
+        device.executeShellCommand("input keyevent 82")
 
         val pkg = "com.audioplayer"
         // Pre-grant runtime permissions only once per test run

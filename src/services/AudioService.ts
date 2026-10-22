@@ -18,7 +18,9 @@ let onCompleteCb: CompleteCallback | null = null;
 
 let prevPlaying = false;
 let lastCurrentTime = -1;
-let hasHandledCompletion = false;
+let hasHandledCompletion = true;
+let currentTrackHasPlayed = false;
+let isTransitioning = false;
 
 export async function setupPlayer() {
     await setAudioModeAsync({
@@ -40,6 +42,12 @@ function setupPlayerListeners(p: AudioPlayer) {
         const currentTime = status.currentTime;
         const duration = status.duration;
 
+        // When the active track starts playing, mark it as played and arm completion
+        if (playing) {
+            currentTrackHasPlayed = true;
+            hasHandledCompletion = false;
+        }
+
         // Detect finish: native didJustFinish flag, or fallback for edge cases
         const didJustFinish =
             Boolean(status.didJustFinish) ||
@@ -53,8 +61,9 @@ function setupPlayerListeners(p: AudioPlayer) {
             deactivateKeepAwake();
         }
 
-        if (didJustFinish && !hasHandledCompletion && onCompleteCb) {
+        if (didJustFinish && currentTrackHasPlayed && !hasHandledCompletion && !isTransitioning && onCompleteCb) {
             hasHandledCompletion = true;
+            currentTrackHasPlayed = false;
             onCompleteCb();
         }
 
@@ -66,7 +75,8 @@ function setupPlayerListeners(p: AudioPlayer) {
 async function loadAndPlay(song: Song) {
     if (!song || !song.filePath) return;
     try {
-        hasHandledCompletion = false;
+        hasHandledCompletion = true;
+        currentTrackHasPlayed = false;
         prevPlaying = false;
 
         if (player) {
@@ -91,16 +101,30 @@ async function loadAndPlay(song: Song) {
 }
 
 export async function playQueue(queue: Song[], startIndex = 0) {
-    if (!queue || queue.length === 0) return;
-    const validIndex = Math.max(0, Math.min(startIndex, queue.length - 1));
-    currentQueue = queue;
-    currentIndex = validIndex;
-    playbackHistory = [validIndex];
-    unplayedIndices = queue.map((_, i) => i).filter((i) => i !== validIndex);
-    await loadAndPlay(queue[validIndex]);
+    if (!queue || queue.length === 0 || isTransitioning) return;
+    isTransitioning = true;
+    try {
+        const validIndex = Math.max(0, Math.min(startIndex, queue.length - 1));
+        currentQueue = queue;
+        currentIndex = validIndex;
+        playbackHistory = [validIndex];
+        unplayedIndices = queue.map((_, i) => i).filter((i) => i !== validIndex);
+        await loadAndPlay(queue[validIndex]);
+    } finally {
+        isTransitioning = false;
+    }
 }
 
-export function play() { player?.play(); }
+export function play() {
+    if (!player) return;
+    if (player.duration > 0 && player.currentTime >= player.duration - 0.5) {
+        hasHandledCompletion = false;
+        currentTrackHasPlayed = true;
+        player.seekTo(0);
+    }
+    player.play();
+}
+
 export function pause() {
     player?.pause();
     deactivateKeepAwake();
@@ -108,7 +132,11 @@ export function pause() {
 
 export async function seekTo(seconds: number): Promise<void> {
     if (!player) return;
-    hasHandledCompletion = false;
+    const dur = player.duration || 0;
+    if (dur <= 0 || seconds < dur - 1.0) {
+        hasHandledCompletion = false;
+        currentTrackHasPlayed = true;
+    }
     await player.seekTo(seconds);
 }
 
@@ -118,76 +146,89 @@ export async function setSpeed(rate: number) {
 }
 
 export async function skipToNext(mode: PlaybackMode | 'off' | 'one' | 'all' = 'off', shuffle = false) {
-    if (!player || currentQueue.length === 0) return;
+    if (!player || currentQueue.length === 0 || isTransitioning) return;
+    isTransitioning = true;
+    try {
+        // Handle backwards compatibility if legacy (repeat, shuffle) is passed
+        const effectiveMode: PlaybackMode =
+            mode === 'shuffle' || shuffle ? 'shuffle' : (mode as PlaybackMode);
 
-    // Handle backwards compatibility if legacy (repeat, shuffle) is passed
-    const effectiveMode: PlaybackMode =
-        mode === 'shuffle' || shuffle ? 'shuffle' : (mode as PlaybackMode);
-
-    if (effectiveMode === 'one') {
-        hasHandledCompletion = false;
-        await player.seekTo(0);
-        player.play();
-        return;
-    }
-
-    if (effectiveMode === 'shuffle') {
-        if (currentQueue.length <= 1) {
-            hasHandledCompletion = false;
+        if (effectiveMode === 'one') {
+            hasHandledCompletion = true;
+            currentTrackHasPlayed = false;
             await player.seekTo(0);
             player.play();
             return;
         }
 
-        // Replenish unplayed pool if exhausted
-        if (unplayedIndices.length === 0) {
-            unplayedIndices = currentQueue
-                .map((_, i) => i)
-                .filter((i) => i !== currentIndex);
+        if (effectiveMode === 'shuffle') {
+            if (currentQueue.length <= 1) {
+                hasHandledCompletion = true;
+                currentTrackHasPlayed = false;
+                await player.seekTo(0);
+                player.play();
+                return;
+            }
+
+            // Replenish unplayed pool if exhausted
+            if (unplayedIndices.length === 0) {
+                unplayedIndices = currentQueue
+                    .map((_, i) => i)
+                    .filter((i) => i !== currentIndex);
+            }
+
+            // Pick a random unplayed track
+            const randomPick = Math.floor(Math.random() * unplayedIndices.length);
+            const nextIndex = unplayedIndices[randomPick];
+            unplayedIndices.splice(randomPick, 1);
+
+            currentIndex = nextIndex;
+            playbackHistory.push(currentIndex);
+            if (playbackHistory.length > 50) playbackHistory.shift();
+        } else {
+            if (currentIndex + 1 >= currentQueue.length && effectiveMode === 'off') {
+                hasHandledCompletion = true;
+                currentTrackHasPlayed = false;
+                deactivateKeepAwake();
+                player?.pause();
+                return;
+            }
+
+            currentIndex = (currentIndex + 1) % currentQueue.length;
+            playbackHistory.push(currentIndex);
+            if (playbackHistory.length > 50) playbackHistory.shift();
         }
 
-        // Pick a random unplayed track
-        const randomPick = Math.floor(Math.random() * unplayedIndices.length);
-        const nextIndex = unplayedIndices[randomPick];
-        unplayedIndices.splice(randomPick, 1);
-
-        currentIndex = nextIndex;
-        playbackHistory.push(currentIndex);
-        if (playbackHistory.length > 50) playbackHistory.shift();
-    } else {
-        if (currentIndex + 1 >= currentQueue.length && effectiveMode === 'off') {
-            hasHandledCompletion = true;
-            deactivateKeepAwake();
-            player?.pause();
-            return;
-        }
-
-        currentIndex = (currentIndex + 1) % currentQueue.length;
-        playbackHistory.push(currentIndex);
-        if (playbackHistory.length > 50) playbackHistory.shift();
+        await loadAndPlay(currentQueue[currentIndex]);
+    } finally {
+        isTransitioning = false;
     }
-
-    await loadAndPlay(currentQueue[currentIndex]);
 }
 
 export async function skipToPrevious() {
-    if (!player || currentQueue.length === 0) return;
+    if (!player || currentQueue.length === 0 || isTransitioning) return;
+    isTransitioning = true;
+    try {
+        // Rewind to beginning if song has been playing for more than 3 seconds
+        if (player.currentTime > 3) {
+            hasHandledCompletion = true;
+            currentTrackHasPlayed = false;
+            await player.seekTo(0);
+            player.play();
+            return;
+        }
 
-    // Rewind to beginning if song has been playing for more than 3 seconds
-    if (player.currentTime > 3) {
-        await player.seekTo(0);
-        player.play();
-        return;
+        if (playbackHistory.length > 1) {
+            playbackHistory.pop(); // Pop current song
+            currentIndex = playbackHistory[playbackHistory.length - 1];
+        } else {
+            currentIndex = Math.max(0, currentIndex - 1);
+        }
+
+        await loadAndPlay(currentQueue[currentIndex]);
+    } finally {
+        isTransitioning = false;
     }
-
-    if (playbackHistory.length > 1) {
-        playbackHistory.pop(); // Pop current song
-        currentIndex = playbackHistory[playbackHistory.length - 1];
-    } else {
-        currentIndex = Math.max(0, currentIndex - 1);
-    }
-
-    await loadAndPlay(currentQueue[currentIndex]);
 }
 
 export function getCurrentSong(): Song | null {

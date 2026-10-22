@@ -51,7 +51,7 @@ export function usePlaybackEvents() {
                 }
             }
             const { playbackMode } = usePlayerStore.getState();
-            skipToNext(playbackMode);
+            await skipToNext(playbackMode);
         });
     }, []);
 }
